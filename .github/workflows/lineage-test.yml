@@ -60,8 +60,10 @@ jobs:
 
           javac -source 8 -target 8 -bootclasspath "$AJ" -d out/classes src/com/example/lineagetest/Main.java || { echo "::error::javac فشل"; exit 1; }
           "$BT/d8" --lib "$AJ" --min-api 23 --output out out/classes/com/example/lineagetest/Main.class || { echo "::error::d8 فشل"; exit 1; }
+          sed 's/android:versionCode="1"/android:versionCode="2"/' AndroidManifest.xml > AndroidManifest2.xml
           "$BT/aapt2" link -o out/base.apk -I "$AJ" --manifest AndroidManifest.xml || { echo "::error::aapt2 فشل"; exit 1; }
-          ( cd out && zip -q base.apk classes.dex )
+          "$BT/aapt2" link -o out/base2.apk -I "$AJ" --manifest AndroidManifest2.xml || { echo "::error::aapt2 vc2 فشل"; exit 1; } || { echo "::error::aapt2 فشل"; exit 1; }
+          ( cd out && zip -q base.apk classes.dex && zip -q base2.apk classes.dex )
           unzip -l out/base.apk | tail -5
 
           # مفتاحين للاختبار
@@ -76,9 +78,9 @@ jobs:
             --new-signer --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234
           "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234 \
             --next-signer --ks A.jks --ks-key-alias a --ks-pass pass:passA1234 --key-pass pass:passA1234 \
-            --lineage out/lineage.bin --rotation-min-sdk-version 28 --out out/rotated.apk out/base.apk || { echo "::error::sign rotated فشل"; exit 1; }
+            --lineage out/lineage.bin --rotation-min-sdk-version 28 --out out/rotated.apk out/base2.apk || { echo "::error::sign rotated فشل"; exit 1; }
           "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234 \
-            --out out/plain-new.apk out/base.apk
+            --out out/plain-new.apk out/base2.apk
 
           echo "=== شهادات ==="
           for f in old rotated plain-new; do
