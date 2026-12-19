@@ -26,14 +26,19 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
 
-      - uses: android-actions/setup-android@v3
 
       - name: بناء نسختين + lineage
         run: |
           set -euo pipefail
-          BT="$ANDROID_HOME/build-tools/34.0.0"
-          AJ="$ANDROID_HOME/platforms/android-34/android.jar"
-          echo "build-tools: $BT"
+          ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          AJ=$(ls "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "BT=$BT"
+          echo "AJ=$AJ"
+          ls "$ANDROID_HOME" || true
+          [ -x "$BT/aapt2" ] || { echo "::error::مفيش build-tools في الـrunner"; exit 1; }
+          [ -f "$AJ" ] || { echo "::error::مفيش android.jar"; exit 1; }
           mkdir -p src/com/example/lineagetest out/classes
 
           cat > src/com/example/lineagetest/Main.java <<'JAVA'
