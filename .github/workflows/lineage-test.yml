@@ -32,10 +32,11 @@ jobs:
           set -euo pipefail
           ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
-          AJ=$(ls "$ANDROID_HOME"/platforms/android-3*/android.jar 2>/dev/null | sort -V | tail -1)
+          AJ=$(ls "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | grep -v beta | sort -V | tail -1)
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "BT=$BT"
           echo "AJ=$AJ"
+          ls "$ANDROID_HOME"/platforms/ || true
           ls "$ANDROID_HOME" || true
           [ -x "$BT/aapt2" ] || { echo "::error::مفيش build-tools في الـrunner"; exit 1; }
           [ -f "$AJ" ] || { echo "::error::مفيش android.jar"; exit 1; }
