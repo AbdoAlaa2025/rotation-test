@@ -87,20 +87,4 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            set +e
-            PKG=com.example.lineagetest
-            echo "=== 1) تثبيت الموقّع بالمفتاح القديم ==="
-            adb install -r out/old.apk; echo "OLD_RC=$?"
-            adb shell dumpsys package $PKG | grep -E 'versionName' | head -1
-
-            echo "=== 2) تحديث بنسخة موقّعة بالمفتاح الجديد + lineage ==="
-            adb install -r out/rotated.apk; echo "ROTATED_RC=$?"
-
-            echo "=== 3) ضابط: نفس المفتاح الجديد من غير lineage ==="
-            adb uninstall $PKG
-            adb install -r out/old.apk; echo "OLD2_RC=$?"
-            adb install -r out/plain-new.apk; echo "PLAIN_RC=$?"
-
-            echo "=== النتيجة ==="
-            adb shell pm list packages | grep lineagetest
+          script: bash ci/lineage.sh

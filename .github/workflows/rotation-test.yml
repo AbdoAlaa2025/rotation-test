@@ -50,20 +50,4 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            set +e
-            echo "=== 1) تثبيت القديمة ==="
-            adb install -r old.apk; OLD_RC=$?
-            echo "OLD_INSTALL_RC=$OLD_RC"
-            PKG=$(adb shell pm list packages | grep -E 'pharmacy|aladdinadv' | head -1 | sed 's/package://')
-            echo "PKG=$PKG"
-            adb shell dumpsys package "$PKG" | grep -E 'versionName|versionCode' | head -2
-            echo "=== 2) محاولة التحديث فوقها ==="
-            OUT=$(adb install -r new.apk 2>&1); NEW_RC=$?
-            echo "$OUT"
-            echo "NEW_INSTALL_RC=$NEW_RC"
-            adb shell dumpsys package "$PKG" | grep -E 'versionName|versionCode' | head -2
-            echo "=== النتيجة ==="
-            if [ $OLD_RC -ne 0 ]; then echo "RESULT=OLD_INSTALL_FAILED"; exit 1; fi
-            if [ $NEW_RC -eq 0 ]; then echo "RESULT=UPDATE_ACCEPTED"; else echo "RESULT=UPDATE_REJECTED"; fi
-            exit 0
+          script: bash ci/rotation.sh
