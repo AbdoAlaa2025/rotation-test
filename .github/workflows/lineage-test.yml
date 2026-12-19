@@ -1,0 +1,106 @@
+name: lineage-test
+
+# إثبات ميكانيكا تدوير المفتاح (APK Signature Scheme v3) على محاكي حقيقي:
+#   1) مفتاحين مولّدين للاختبار: A (قديم) و B (جديد)
+#   2) APK صغير موقّع بـA → يتثبت على المحاكي
+#   3) نفس الـAPK موقّع بـB **مع lineage من A** → المفروض يتثبت فوق القديم
+#   4) نفس الـAPK موقّع بـB **من غير lineage** → المفروض يترفض (ضابط)
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/lineage-test.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+
+      - uses: android-actions/setup-android@v3
+
+      - name: بناء نسختين + lineage
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          AJ="$ANDROID_HOME/platforms/android-34/android.jar"
+          echo "build-tools: $BT"
+          mkdir -p src/com/example/lineagetest out/classes
+
+          cat > src/com/example/lineagetest/Main.java <<'JAVA'
+          package com.example.lineagetest;
+          public class Main { public static void main(String[] a) {} }
+          JAVA
+
+          cat > AndroidManifest.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                    package="com.example.lineagetest"
+                    android:versionCode="1"
+                    android:versionName="1.0">
+            <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+            <application android:label="LineageTest"/>
+          </manifest>
+          XML
+
+          javac -source 8 -target 8 -bootclasspath "$AJ" -d out/classes src/com/example/lineagetest/Main.java
+          "$BT/d8" --lib "$AJ" --min-api 23 --output out out/classes/com/example/lineagetest/Main.class
+          "$BT/aapt2" link -o out/base.apk -I "$AJ" --manifest AndroidManifest.xml
+          ( cd out && zip -q base.apk classes.dex )
+          unzip -l out/base.apk | tail -5
+
+          # مفتاحين للاختبار
+          keytool -genkeypair -keystore A.jks -alias a -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass passA -keypass passA -dname "CN=Test Old Key, O=Test" >/dev/null 2>&1
+          keytool -genkeypair -keystore B.jks -alias b -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass passB -keypass passB -dname "CN=Test New Key, O=Test" >/dev/null 2>&1
+
+          "$BT/apksigner" sign --ks A.jks --ks-key-alias a --ks-pass pass:passA --key-pass pass:passA --out out/old.apk out/base.apk
+          "$BT/apksigner" rotate --out out/lineage.bin \
+            --old-signer --ks A.jks --ks-key-alias a --ks-pass pass:passA --key-pass pass:passA \
+            --new-signer --ks B.jks --ks-key-alias b --ks-pass pass:passB --key-pass pass:passB
+          "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB --key-pass pass:passB \
+            --lineage out/lineage.bin --rotation-min-sdk-version 28 --out out/rotated.apk out/base.apk
+          "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB --key-pass pass:passB \
+            --out out/plain-new.apk out/base.apk
+
+          echo "=== شهادات ==="
+          for f in old rotated plain-new; do
+            echo "-- $f"
+            "$BT/apksigner" verify --print-certs out/$f.apk | grep -E 'SHA-256|Signer' | head -4
+          done
+
+      - name: تجربة التثبيت والتحديث على المحاكي
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set +e
+            PKG=com.example.lineagetest
+            echo "=== 1) تثبيت الموقّع بالمفتاح القديم ==="
+            adb install -r out/old.apk; echo "OLD_RC=$?"
+            adb shell dumpsys package $PKG | grep -E 'versionName' | head -1
+
+            echo "=== 2) تحديث بنسخة موقّعة بالمفتاح الجديد + lineage ==="
+            adb install -r out/rotated.apk; echo "ROTATED_RC=$?"
+
+            echo "=== 3) ضابط: نفس المفتاح الجديد من غير lineage ==="
+            adb uninstall $PKG
+            adb install -r out/old.apk; echo "OLD2_RC=$?"
+            adb install -r out/plain-new.apk; echo "PLAIN_RC=$?"
+
+            echo "=== النتيجة ==="
+            adb shell pm list packages | grep lineagetest
