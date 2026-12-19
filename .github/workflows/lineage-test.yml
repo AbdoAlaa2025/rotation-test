@@ -66,17 +66,17 @@ jobs:
 
           # مفتاحين للاختبار
           keytool -genkeypair -keystore A.jks -alias a -keyalg RSA -keysize 2048 -validity 10000 \
-            -storetype PKCS12 -storepass passA -keypass passA -dname "CN=Test Old Key, O=Test" || { echo "::error::keytool A فشل"; exit 1; }
+            -storetype PKCS12 -storepass passA1234 -keypass passA1234 -dname "CN=Test Old Key, O=Test" || { echo "::error::keytool A فشل"; exit 1; }
           keytool -genkeypair -keystore B.jks -alias b -keyalg RSA -keysize 2048 -validity 10000 \
-            -storetype PKCS12 -storepass passB -keypass passB -dname "CN=Test New Key, O=Test" || { echo "::error::keytool B فشل"; exit 1; }
+            -storetype PKCS12 -storepass passB1234 -keypass passB1234 -dname "CN=Test New Key, O=Test" || { echo "::error::keytool B فشل"; exit 1; }
 
-          "$BT/apksigner" sign --ks A.jks --ks-key-alias a --ks-pass pass:passA --key-pass pass:passA --out out/old.apk out/base.apk
+          "$BT/apksigner" sign --ks A.jks --ks-key-alias a --ks-pass pass:passA1234 --key-pass pass:passA1234 --out out/old.apk out/base.apk
           "$BT/apksigner" rotate --out out/lineage.bin \
-            --old-signer --ks A.jks --ks-key-alias a --ks-pass pass:passA --key-pass pass:passA \
-            --new-signer --ks B.jks --ks-key-alias b --ks-pass pass:passB --key-pass pass:passB
-          "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB --key-pass pass:passB \
+            --old-signer --ks A.jks --ks-key-alias a --ks-pass pass:passA1234 --key-pass pass:passA1234 \
+            --new-signer --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234
+          "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234 \
             --lineage out/lineage.bin --rotation-min-sdk-version 28 --out out/rotated.apk out/base.apk
-          "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB --key-pass pass:passB \
+          "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234 \
             --out out/plain-new.apk out/base.apk
 
           echo "=== شهادات ==="
