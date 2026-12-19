@@ -75,7 +75,8 @@ jobs:
             --old-signer --ks A.jks --ks-key-alias a --ks-pass pass:passA1234 --key-pass pass:passA1234 \
             --new-signer --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234
           "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234 \
-            --lineage out/lineage.bin --rotation-min-sdk-version 28 --out out/rotated.apk out/base.apk
+            --next-signer --ks A.jks --ks-key-alias a --ks-pass pass:passA1234 --key-pass pass:passA1234 \
+            --lineage out/lineage.bin --rotation-min-sdk-version 28 --out out/rotated.apk out/base.apk || { echo "::error::sign rotated فشل"; exit 1; }
           "$BT/apksigner" sign --ks B.jks --ks-key-alias b --ks-pass pass:passB1234 --key-pass pass:passB1234 \
             --out out/plain-new.apk out/base.apk
 
