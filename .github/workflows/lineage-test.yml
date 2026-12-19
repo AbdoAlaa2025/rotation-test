@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
-          AJ=$(ls "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)
+          AJ=$(ls "$ANDROID_HOME"/platforms/android-3*/android.jar 2>/dev/null | sort -V | tail -1)
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "BT=$BT"
           echo "AJ=$AJ"
@@ -57,9 +57,9 @@ jobs:
           </manifest>
           XML
 
-          javac -source 8 -target 8 -bootclasspath "$AJ" -d out/classes src/com/example/lineagetest/Main.java
-          "$BT/d8" --lib "$AJ" --min-api 23 --output out out/classes/com/example/lineagetest/Main.class
-          "$BT/aapt2" link -o out/base.apk -I "$AJ" --manifest AndroidManifest.xml
+          javac -source 8 -target 8 -bootclasspath "$AJ" -d out/classes src/com/example/lineagetest/Main.java || { echo "::error::javac فشل"; exit 1; }
+          "$BT/d8" --lib "$AJ" --min-api 23 --output out out/classes/com/example/lineagetest/Main.class || { echo "::error::d8 فشل"; exit 1; }
+          "$BT/aapt2" link -o out/base.apk -I "$AJ" --manifest AndroidManifest.xml || { echo "::error::aapt2 فشل"; exit 1; }
           ( cd out && zip -q base.apk classes.dex )
           unzip -l out/base.apk | tail -5
 
