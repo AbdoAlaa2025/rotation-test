@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
-          AJ=$(ls "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | grep -v beta | sort -V | tail -1)
+          AJ="$ANDROID_HOME/platforms/android-34/android.jar"; [ -f "$AJ" ] || AJ=$(ls "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | grep -v beta | sort -V | tail -1)
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "BT=$BT"
           echo "AJ=$AJ"
@@ -66,9 +66,9 @@ jobs:
 
           # مفتاحين للاختبار
           keytool -genkeypair -keystore A.jks -alias a -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass passA -keypass passA -dname "CN=Test Old Key, O=Test" >/dev/null 2>&1
+            -storetype PKCS12 -storepass passA -keypass passA -dname "CN=Test Old Key, O=Test" || { echo "::error::keytool A فشل"; exit 1; }
           keytool -genkeypair -keystore B.jks -alias b -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass passB -keypass passB -dname "CN=Test New Key, O=Test" >/dev/null 2>&1
+            -storetype PKCS12 -storepass passB -keypass passB -dname "CN=Test New Key, O=Test" || { echo "::error::keytool B فشل"; exit 1; }
 
           "$BT/apksigner" sign --ks A.jks --ks-key-alias a --ks-pass pass:passA --key-pass pass:passA --out out/old.apk out/base.apk
           "$BT/apksigner" rotate --out out/lineage.bin \
