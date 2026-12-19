@@ -1,0 +1,69 @@
+name: rotation-test
+
+# اختبار حقيقي لتحديث APK فوق نسخة مثبتة على محاكي:
+#   old_url = النسخة القديمة (المثبتة عند الناس)   new_url = النسخة الجديدة
+# النتيجة: هل أندرويد قبل التحديث فوق القديمة ولا رفضه (الحزمة خاطئة / UPDATE_INCOMPATIBLE).
+on:
+  workflow_dispatch:
+    inputs:
+      old_url:
+        description: "لينك APK النسخة القديمة (المثبتة)"
+        required: true
+      new_url:
+        description: "لينك APK النسخة الجديدة"
+        required: true
+      api_level:
+        description: "مستوى أندرويد (28+ لدعم تدوير المفتاح)"
+        required: false
+        default: "30"
+      label:
+        description: "اسم يميّز التشغيل"
+        required: false
+        default: "rotation"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/checkout@v4
+
+      - name: نزّل النسختين
+        run: |
+          set -euo pipefail
+          curl -fsSL -o old.apk "${{ inputs.old_url }}"
+          curl -fsSL -o new.apk "${{ inputs.new_url }}"
+          ls -l old.apk new.apk
+          sha256sum old.apk new.apk
+
+      - name: تثبيت القديمة ثم محاولة التحديث
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set +e
+            echo "=== 1) تثبيت القديمة ==="
+            adb install -r old.apk; OLD_RC=$?
+            echo "OLD_INSTALL_RC=$OLD_RC"
+            PKG=$(adb shell pm list packages | grep -E 'pharmacy|aladdinadv' | head -1 | sed 's/package://')
+            echo "PKG=$PKG"
+            adb shell dumpsys package "$PKG" | grep -E 'versionName|versionCode' | head -2
+            echo "=== 2) محاولة التحديث فوقها ==="
+            OUT=$(adb install -r new.apk 2>&1); NEW_RC=$?
+            echo "$OUT"
+            echo "NEW_INSTALL_RC=$NEW_RC"
+            adb shell dumpsys package "$PKG" | grep -E 'versionName|versionCode' | head -2
+            echo "=== النتيجة ==="
+            if [ $OLD_RC -ne 0 ]; then echo "RESULT=OLD_INSTALL_FAILED"; exit 1; fi
+            if [ $NEW_RC -eq 0 ]; then echo "RESULT=UPDATE_ACCEPTED"; else echo "RESULT=UPDATE_REJECTED"; fi
+            exit 0
